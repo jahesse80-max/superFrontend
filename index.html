@@ -18,15 +18,15 @@
             <div class="toolbar">
                 <div class="sort-controls">
                     <label for="sort"><strong>Sort by:</strong></label>
-                    <select id="sort" v-model="sortBy">  //sorting controls
+                    <select id="sort" v-model="sortBy">
                         <option value="subject">Subject</option>
                         <option value="location">Location</option>
                         <option value="price">Price</option>
                         <option value="space">Open Spaces</option>
                     </select>
-                    <select v-on:change="sortOrderChanged" v-model="sortOrder" aria-label="Sort order"> //allows user to select a sorting option
-                        <option value="ascending">Ascending</option>
-                        <option value="descending">Descending</option>
+                    <select v-model="sortOrder" aria-label="Sort order">
+                        <option value="asc">Ascending</option>
+                        <option value="desc">Descending</option>
                     </select>
                 </div>
                 <button v-on:click="showCart = true" :disabled="cart.length === 0">
@@ -35,6 +35,7 @@
             </div>
 
             <h2>Lessons Available</h2>
+            <p v-if="lessonsError" role="alert">{{ lessonsError }}</p>
             <div class="lesson-list">
                 <article class="lesson-card" v-for="lesson in sortedLessons" :key="lesson.id">
                     <h2>{{ lesson.subject }}</h2>
@@ -51,7 +52,7 @@
         <main v-else>
             <div class="cart-header">
                 <h2>Shopping Cart</h2>
-                <button v-on:click="showCart = false">
+                <button v-on:click="showCart = false" :disabled="submitting || checkoutLocked">
                     Back to Lessons
                 </button>
             </div>
@@ -63,7 +64,7 @@
                     <span> - {{ item.location }}</span>
                     <p>£{{ item.price }} each | Quantity: {{ item.quantity }}</p>
                 </div>
-                <button v-on:click="removeFromCart(item)">
+                <button v-on:click="removeFromCart(item)" :disabled="submitting || checkoutLocked">
                     Remove
                 </button>
             </div>
@@ -71,7 +72,17 @@
             <section class="checkout">
                 <h2>Checkout</h2>
                 <p><strong>Total: £{{ cartTotal }}</strong></p>
-                <p v-if="cart.length > 0 && !orderSubmitted">  
+                <form v-if="cart.length > 0 && !orderSubmitted" @submit.prevent="submitOrder">
+                    <label for="customer-name">Name</label>
+                    <input id="customer-name" v-model.trim="customer.name" type="text" :disabled="submitting || checkoutLocked" required>
+                    <label for="customer-phone">Phone</label>
+                    <input id="customer-phone" v-model.trim="customer.phone" type="tel" :disabled="submitting || checkoutLocked" required>
+                    <p v-if="validationMessage" class="validation-message">{{ validationMessage }}</p>
+                    <p v-if="checkoutError" role="alert">{{ checkoutError }}</p>
+                    <button type="submit" :disabled="!isValidCustomer || submitting || checkoutLocked">
+                        {{ submitting ? 'Submitting...' : 'Submit Order' }}
+                    </button>
+                </form>
                 <p v-if="orderSubmitted" class="success">
                     Your order has been submitted successfully, {{ customer.name }}!
                 </p>
@@ -81,6 +92,7 @@
 
     <script>
         const { createApp } = Vue;
+        const API_URL = 'https://m01020629-server.onrender.com';
 
         createApp({
             data() {
@@ -89,26 +101,39 @@
                     sortBy: 'subject',
                     sortOrder: 'asc',
                     orderSubmitted: false,
+                    submitting: false,
+                    checkoutLocked: false,
+                    checkoutError: '',
                     customer: {
                         name: '',
                         phone: ''
                     },
-                    lessons: [
-                        { id: 1, subject: 'Computer Science', location: 'Mitcham', price: 20, space: 5, },
-                        { id: 2, subject: 'Mathematics', location: 'Tottenham', price: 15, space: 5,  },
-                        { id: 3, subject: 'English', location: 'Wembley', price: 10, space: 5,  },
-                        { id: 4, subject: 'Biology', location: 'Croydon', price: 25, space: 5, },
-                        { id: 5, subject: 'Chemistry', location: 'Bromley', price: 30, space: 5,  },
-                        { id: 6, subject: 'Physics', location: 'Bexley', price: 35, space: 5,  },
-                        { id: 7, subject: 'Geography', location: 'Greenwich', price: 40, space: 5,},
-                        { id: 8, subject: 'History', location: 'Lewisham', price: 45, space: 5, },
-                        { id: 9, subject: 'Art', location: 'Southwark', price: 50, space: 5,  },
-                        { id: 10, subject: 'Music', location: 'Camberwell Green', price: 21, space: 5, }
-                        { id: 11, subject: 'Physical Education', location: 'Brixton', price: 60, space: 5,  },
-                        { id: 12, subject: 'Drama', location: 'Clapham', price: 65, space: 5,  }
-                    ],
+                    lessons: [],
+                    lessonsError: '',
                     cart: []
                 };
+            },
+            async mounted() {
+                try {
+                    const response = await fetch(`${API_URL}/lessons`);
+                    if (!response.ok) throw new Error(`Server returned ${response.status}`);
+                    const lessons = await response.json();
+                    this.lessons = lessons.map(lesson => {
+                        const priceText = String(lesson.Price).replace(/^£/, '').trim();
+                        const price = Number(priceText);
+                        if (!priceText || !Number.isFinite(price)) throw new Error('Invalid lesson price');
+                        return {
+                            id: lesson._id,
+                            subject: lesson.Subject,
+                            location: lesson.Location,
+                            price,
+                            space: lesson.Space
+                        };
+                    });
+                } catch (error) {
+                    console.error('Failed to load lessons:', error);
+                    this.lessonsError = 'Could not load lessons. Please refresh and try again.';
+                }
             },
             computed: {
                 sortedLessons() {
@@ -128,15 +153,15 @@
                     return this.cart.reduce((total, item) => total + item.price * item.quantity, 0);
                 },
                 isValidCustomer() {
-                    return /^[A-Za-z ]+$/.test(this.customer.name)
+                    return /^[A-Za-z]+(?: [A-Za-z]+)*$/.test(this.customer.name)
                         && /^[0-9]+$/.test(this.customer.phone);
                 },
                 validationMessage() {
                     if (!this.customer.name && !this.customer.phone) {
                         return '';
                     }
-                    if (!/^[A-Za-z ]+$/.test(this.customer.name)) {
-                        return 'Name must contain letters and spaces only.';
+                    if (!/^[A-Za-z]+(?: [A-Za-z]+)*$/.test(this.customer.name)) {
+                        return 'Name must contain letters separated by single spaces.';
                     }
                     if (!/^[0-9]+$/.test(this.customer.phone)) {
                         return 'Phone must contain numbers only.';
@@ -164,9 +189,48 @@
                     }
                     this.cart = this.cart.filter(entry => entry.id !== item.id);
                 },
-                submitOrder() {
-                    if (this.isValidCustomer && this.cart.length > 0) {
+                async submitOrder() {
+                    if (!this.isValidCustomer || this.cart.length === 0 || this.submitting || this.checkoutLocked) return;
+                    this.submitting = true;
+                    this.checkoutError = '';
+                    let orderSaved = false;
+                    try {
+                        const response = await fetch(`${API_URL}/orders`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                name: this.customer.name,
+                                phone: this.customer.phone,
+                                items: this.cart.map(item => ({ id: item.id, quantity: item.quantity }))
+                            })
+                        });
+                        if (response.status === 400) {
+                            this.checkoutError = 'The order was rejected. Check your details and try again.';
+                            return;
+                        }
+                        if (!response.ok) throw new Error(`Order request returned ${response.status}`);
+                        orderSaved = true;
+
+                        for (const item of this.cart) {
+                            const lesson = this.lessons.find(entry => entry.id === item.id);
+                            if (!lesson) throw new Error(`Lesson ${item.id} is missing`);
+                            const update = await fetch(`${API_URL}/lessons/${encodeURIComponent(item.id)}`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ Space: lesson.space })
+                            });
+                            if (!update.ok) throw new Error(`Lesson update returned ${update.status}`);
+                        }
                         this.orderSubmitted = true;
+                        this.cart = [];
+                    } catch (error) {
+                        console.error('Checkout failed:', error);
+                        this.checkoutLocked = true;
+                        this.checkoutError = orderSaved
+                            ? 'Your order was saved, but some spaces may not have updated. Please check with the store before trying again.'
+                            : 'We could not confirm whether your order was saved. Please check with the store before trying again.';
+                    } finally {
+                        this.submitting = false;
                     }
                 },
             }
