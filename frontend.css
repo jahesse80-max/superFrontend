@@ -1,7 +1,54 @@
 body {
     font-family: "Times New Roman", Times, serif;
+    font-weight: bold;
+    font-style: italic;
     margin: 20px;
     padding: 0;
     background-color: beige;
     color: #225;
+}
+
+button, input, select {
+    font: inherit;
+}
+
+.lesson-card img {
+    max-width: 180px;
+    width: 100%;
+    height: auto;
+}
+
+.shop-layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 30px;
+}
+
+.sidebar {
+    flex: 0 0 220px;
+    padding: 16px;
+    background-color: #f7f7e9;
+    border: 1px solid #ccccb8;
+}
+
+.sort-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.shop-content {
+    flex: 1;
+    min-width: 0;
+}
+
+@media (max-width: 600px) {
+    .shop-layout {
+        flex-direction: column;
+    }
+
+    .sidebar {
+        flex-basis: auto;
+        align-self: stretch;
+    }
 }

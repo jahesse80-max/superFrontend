@@ -14,8 +14,8 @@
     </header>
 
     <div id="app">
-        <main v-if="!showCart">
-            <div class="toolbar">
+        <main v-if="!showCart" class="shop-layout">
+            <aside class="sidebar" aria-label="Sort lessons">
                 <div class="sort-controls">
                     <label for="sort"><strong>Sort by:</strong></label>
                     <select id="sort" v-model="sortBy">
@@ -29,28 +29,30 @@
                         <option value="desc">Descending</option>
                     </select>
                 </div>
+            </aside>
+
+            <section class="shop-content">
                 <button v-on:click="showCart = true" :disabled="cart.length === 0">
                     Shopping Cart ({{ cartItemCount }})
                 </button>
-            </div>
 
-            <h2>Lessons Available</h2>
-            <p v-if="lessonsError" role="alert">{{ lessonsError }}</p>
-            <div class="lesson-list">
-                <article class="lesson-card" v-for="lesson in sortedLessons" :key="lesson.id">
-                    <h2>{{ lesson.subject }}</h2>
-                    <img v-if="lesson.image"
-                         :src="lesson.imageUrl"
-                         :alt="lesson.subject"
-                         style="max-width: 100%; height: auto;">
-                    <p><i>Location:</i> {{ lesson.location }}</p>
-                    <p><i>Price:</i> £{{ lesson.price }}</p>
-                    <p><i>Spaces:</i> {{ lesson.space }}</p>
-                    <button v-on:click="addToCart(lesson)" :disabled="lesson.space === 0">
-                        Add to Cart
-                    </button>
-                </article>
-            </div>
+                <h2>Lessons Available</h2>
+                <p v-if="lessonsError" role="alert">{{ lessonsError }}</p>
+                <div class="lesson-list">
+                    <article class="lesson-card" v-for="lesson in sortedLessons" :key="lesson.id">
+                        <h2>{{ lesson.subject }}</h2>
+                        <img v-if="lesson.image"
+                             :src="lesson.imageUrl"
+                             :alt="lesson.subject">
+                        <p><i>Location:</i> {{ lesson.location }}</p>
+                        <p><i>Price:</i> £{{ lesson.price }}</p>
+                        <p><i>Spaces:</i> {{ lesson.space }}</p>
+                        <button v-on:click="addToCart(lesson)" :disabled="lesson.space === 0">
+                            Add to Cart
+                        </button>
+                    </article>
+                </div>
+            </section>
         </main>
 
         <main v-else>
