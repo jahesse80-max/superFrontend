@@ -40,7 +40,7 @@
                 <article class="lesson-card" v-for="lesson in sortedLessons" :key="lesson.id">
                     <h2>{{ lesson.subject }}</h2>
                     <img v-if="lesson.image"
-                         :src="API_URL + '/images/' + encodeURIComponent(lesson.image)"
+                         :src="lesson.imageUrl"
                          :alt="lesson.subject"
                          style="max-width: 100%; height: auto;">
                     <p><i>Location:</i> {{ lesson.location }}</p>
@@ -132,7 +132,10 @@
                             location: lesson.Location,
                             price,
                             space: lesson.Space,
-                            image: lesson.Image || ''
+                            image: lesson.Image || '',
+                            imageUrl: lesson.Image
+                                ? `${API_URL}/images/${encodeURIComponent(lesson.Image)}`
+                                : ''
                         };
                     });
                 } catch (error) {
